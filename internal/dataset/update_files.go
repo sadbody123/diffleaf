@@ -36,10 +36,26 @@ func absoluteInput(root, path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if resolved, err := filepath.EvalSymlinks(abs); err == nil {
-		return resolved, nil
+	// A protected output may not exist yet. Resolve the deepest existing
+	// ancestor just as we resolve the workspace root (e.g. macOS /var and
+	// Windows 8.3 paths), then restore the missing suffix before comparing.
+	for current := abs; ; current = filepath.Dir(current) {
+		resolved, err := filepath.EvalSymlinks(current)
+		if err == nil {
+			suffix, err := filepath.Rel(current, abs)
+			if err != nil {
+				return "", err
+			}
+			return filepath.Join(resolved, suffix), nil
+		}
+		if !errors.Is(err, os.ErrNotExist) || current == filepath.Dir(current) {
+			return "", err
+		}
+		// A dangling link is an existing entry with an unknown destination.
+		if _, statErr := os.Lstat(current); !errors.Is(statErr, os.ErrNotExist) {
+			return "", err
+		}
 	}
-	return abs, nil
 }
 
 func samePath(a, b string) bool {

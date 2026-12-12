@@ -125,3 +125,30 @@ func TestPrepareUpdateCLIRunnerOutputCannotCreateBaseline(t *testing.T) {
 		t.Fatal("rejected runner output created a managed baseline")
 	}
 }
+
+func TestPrepareRunnerOutputThroughAncestorAlias(t *testing.T) {
+	_, candidate, err := captured(t, testSpec(), `[{"id":"a","value":2}]`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent := t.TempDir()
+	root := filepath.Join(parent, "checkout")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	alias := filepath.Join(t.TempDir(), "alias")
+	if err := os.Symlink(parent, alias); err != nil {
+		t.Skipf("symlink creation unavailable: %v", err)
+	}
+	for _, rel := range []string{"baseline.json", "new/sub/data.json"} {
+		runner := filepath.Join(alias, "checkout", rel)
+		args := []string{"prepare-update", "--initial", "--root", root, "--candidate", candidate, "--baseline", rel, "--github-output", runner}
+		err := Run(context.Background(), args, &bytes.Buffer{})
+		if err == nil || !strings.Contains(err.Error(), "overlaps protected input") {
+			t.Fatalf("missing preflight rejection for %q: %v", rel, err)
+		}
+		if entries, err := os.ReadDir(root); err != nil || len(entries) != 0 {
+			t.Fatalf("preflight changed the worktree: %v, %v", entries, err)
+		}
+	}
+}

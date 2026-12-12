@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "outputs": [{
+    "path": "catalog/models.json",
+    "source": "catalog",
+    "format": "json",
+    "fields": [
+      {"name": "id", "field": "id"},
+      {"name": "name", "field": "name"},
+      {"name": "context_window", "field": "context"},
+      {"name": "tool_call", "field": "tools"}
+    ]
+  }]
+}

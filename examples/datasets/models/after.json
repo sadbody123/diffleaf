@@ -1,0 +1,18 @@
+{
+  "models": {
+    "atlas": {
+      "name": "Atlas (synthetic)",
+      "limit": {
+        "context": 64000
+      },
+      "tool_call": true
+    },
+    "nova": {
+      "name": "Nova (synthetic)",
+      "limit": {
+        "context": 128000
+      },
+      "tool_call": true
+    }
+  }
+}

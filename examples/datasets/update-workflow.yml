@@ -1,0 +1,30 @@
+# Copy into .github/workflows/data-update.yml of a consumer repository.
+# Copy examples/datasets/models/{spec.json,live-outputs.json} into the same
+# relative paths in that repository. Pin Diffleaf to a reviewed commit SHA
+# before enabling writes. This sample checks the live Models.dev catalog.
+name: Review public data updates
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 6 * * 1'
+permissions:
+  contents: read
+concurrency:
+  group: diffleaf-model-capabilities
+  cancel-in-progress: false
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: sadbody123/diffleaf@v0.1.0-alpha.1
+        with:
+          spec: examples/datasets/models/spec.json
+          baseline: datasets/models-baseline.json
+          output-config: examples/datasets/models/live-outputs.json
+          create-pull-request: 'false'
+# To propose PRs, pin the action SHA, set create-pull-request to 'true' and grant
+# this job contents:write and pull-requests:write. Never use pull_request_target
+# to run a spec or code supplied by an untrusted contributor.

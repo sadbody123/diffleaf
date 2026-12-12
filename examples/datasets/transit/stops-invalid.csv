@@ -1,0 +1,3 @@
+stop_id,name,accessible
+S01,Central Station,true
+S01,Duplicate Station,false

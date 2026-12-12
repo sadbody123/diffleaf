@@ -1,0 +1,14 @@
+/.local-backup/
+/.cache/
+/dist/
+/diffleaf
+/diffleaf.exe
+/review-demo/
+/source-demo/
+/smoke-demo/
+*.tmp
+*.test
+*.out
+.env
+.env.*
+.DS_Store

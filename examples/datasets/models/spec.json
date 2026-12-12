@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "name": "model-capabilities",
+  "sources": [{
+    "id": "models-dev",
+    "url": "https://models.dev/api.json",
+    "format": "json",
+    "records": "/anthropic/models",
+    "fields": {"id": "$key", "name": "/name", "context": "/limit/context", "tools": "/tool_call"},
+    "min_records": 1,
+    "license": "MIT; upstream Models.dev, not direct vendor verification"
+  }],
+  "primary_key": ["id"],
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "required": ["id", "name", "context", "tools"],
+    "additionalProperties": false,
+    "properties": {
+      "id": {"type": "string", "minLength": 1},
+      "name": {"type": "string"},
+      "context": {"type": "integer", "minimum": 1},
+      "tools": {"type": "boolean"}
+    }
+  },
+  "budget": {"max_bytes": 16777216, "max_records": 1000, "max_requests": 3, "timeout_seconds": 30}
+}

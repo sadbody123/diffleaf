@@ -1,0 +1,236 @@
+name: Dataset Action acceptance
+run-name: Dataset Action acceptance (${{ inputs.mode }})
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Full acceptance or repeated update for concurrency checks
+        type: choice
+        options: [full, repeat]
+        default: full
+permissions:
+  contents: read
+concurrency:
+  group: dataset-action-acceptance
+  cancel-in-progress: false
+jobs:
+  review:
+    if: vars.DIFFLEAF_ACCEPTANCE_REPOSITORY == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Build assertion helper and record accepted state
+        shell: bash
+        run: |
+          set -euo pipefail
+          go build -o "$RUNNER_TEMP/action-acceptance" ./tools/action-acceptance
+          "$RUNNER_TEMP/action-acceptance" begin
+      - name: Exercise no-change
+        id: unchanged
+        if: inputs.mode == 'full'
+        uses: ./
+        continue-on-error: true
+        with:
+          spec: acceptance/spec.json
+          baseline: acceptance/baseline.json
+          output-config: acceptance/outputs.json
+          create-pull-request: 'true'
+      - name: Assert no-change
+        if: inputs.mode == 'full'
+        shell: bash
+        env:
+          OUTCOME: ${{ steps.unchanged.outcome }}
+          CHANGED: ${{ steps.unchanged.outputs.changed }}
+          BLOCKED: ${{ steps.unchanged.outputs.blocked }}
+          PACKAGE_PATH: ${{ steps.unchanged.outputs.package-path }}
+          DIFF_PATH: ${{ steps.unchanged.outputs.diff-path }}
+          PR_NUMBER: ${{ steps.unchanged.outputs.pull-request-number }}
+        run: '"$RUNNER_TEMP/action-acceptance" no-change'
+      - name: Exercise read-only
+        id: readonly
+        if: inputs.mode == 'full'
+        uses: ./
+        continue-on-error: true
+        with:
+          spec: acceptance/updated.json
+          baseline: acceptance/baseline.json
+          output-config: acceptance/outputs.json
+          create-pull-request: 'false'
+      - name: Assert read-only
+        if: inputs.mode == 'full'
+        shell: bash
+        env:
+          OUTCOME: ${{ steps.readonly.outcome }}
+          CHANGED: ${{ steps.readonly.outputs.changed }}
+          BLOCKED: ${{ steps.readonly.outputs.blocked }}
+          PACKAGE_PATH: ${{ steps.readonly.outputs.package-path }}
+          DIFF_PATH: ${{ steps.readonly.outputs.diff-path }}
+          PR_NUMBER: ${{ steps.readonly.outputs.pull-request-number }}
+        run: '"$RUNNER_TEMP/action-acceptance" read-only'
+      - name: Exercise create
+        id: create
+        if: inputs.mode == 'full'
+        uses: ./
+        continue-on-error: true
+        with:
+          spec: acceptance/updated.json
+          baseline: acceptance/baseline.json
+          output-config: acceptance/outputs.json
+          create-pull-request: 'true'
+      - name: Assert create
+        if: inputs.mode == 'full'
+        shell: bash
+        env:
+          OUTCOME: ${{ steps.create.outcome }}
+          CHANGED: ${{ steps.create.outputs.changed }}
+          BLOCKED: ${{ steps.create.outputs.blocked }}
+          PACKAGE_PATH: ${{ steps.create.outputs.package-path }}
+          DIFF_PATH: ${{ steps.create.outputs.diff-path }}
+          PR_NUMBER: ${{ steps.create.outputs.pull-request-number }}
+        run: '"$RUNNER_TEMP/action-acceptance" create'
+      - name: Restore accepted fixture files after create
+        if: inputs.mode == 'full'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git restore --source=HEAD --worktree -- acceptance/baseline.json acceptance/catalog.json acceptance/catalog.csv
+      - name: Exercise repeat
+        id: repeat
+        uses: ./
+        continue-on-error: true
+        with:
+          spec: acceptance/updated.json
+          baseline: acceptance/baseline.json
+          output-config: acceptance/outputs.json
+          create-pull-request: 'true'
+      - name: Assert repeat
+        shell: bash
+        env:
+          OUTCOME: ${{ steps.repeat.outcome }}
+          CHANGED: ${{ steps.repeat.outputs.changed }}
+          BLOCKED: ${{ steps.repeat.outputs.blocked }}
+          PACKAGE_PATH: ${{ steps.repeat.outputs.package-path }}
+          DIFF_PATH: ${{ steps.repeat.outputs.diff-path }}
+          PR_NUMBER: ${{ steps.repeat.outputs.pull-request-number }}
+        run: '"$RUNNER_TEMP/action-acceptance" repeat'
+      - name: Restore accepted fixture files after repeat
+        if: inputs.mode == 'full'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git restore --source=HEAD --worktree -- acceptance/baseline.json acceptance/catalog.json acceptance/catalog.csv
+      - name: Exercise failed
+        id: failed
+        if: inputs.mode == 'full'
+        uses: ./
+        continue-on-error: true
+        with:
+          spec: acceptance/invalid.json
+          baseline: acceptance/baseline.json
+          output-config: acceptance/outputs.json
+          create-pull-request: 'true'
+      - name: Assert failed
+        if: inputs.mode == 'full'
+        shell: bash
+        env:
+          OUTCOME: ${{ steps.failed.outcome }}
+          CHANGED: ${{ steps.failed.outputs.changed }}
+          BLOCKED: ${{ steps.failed.outputs.blocked }}
+          PACKAGE_PATH: ${{ steps.failed.outputs.package-path }}
+          DIFF_PATH: ${{ steps.failed.outputs.diff-path }}
+          PR_NUMBER: ${{ steps.failed.outputs.pull-request-number }}
+        run: '"$RUNNER_TEMP/action-acceptance" failed'
+      - name: Exercise rules
+        id: rules
+        if: inputs.mode == 'full'
+        uses: ./
+        continue-on-error: true
+        with:
+          spec: acceptance/rules.json
+          baseline: acceptance/baseline.json
+          output-config: acceptance/outputs.json
+          create-pull-request: 'true'
+      - name: Assert rules
+        if: inputs.mode == 'full'
+        shell: bash
+        env:
+          OUTCOME: ${{ steps.rules.outcome }}
+          CHANGED: ${{ steps.rules.outputs.changed }}
+          BLOCKED: ${{ steps.rules.outputs.blocked }}
+          PACKAGE_PATH: ${{ steps.rules.outputs.package-path }}
+          DIFF_PATH: ${{ steps.rules.outputs.diff-path }}
+          PR_NUMBER: ${{ steps.rules.outputs.pull-request-number }}
+        run: '"$RUNNER_TEMP/action-acceptance" rules'
+      - name: Exercise initial
+        id: initial
+        if: inputs.mode == 'full'
+        uses: ./
+        continue-on-error: true
+        with:
+          spec: acceptance/spec.json
+          baseline: acceptance/initial.json
+          output-config: acceptance/outputs.json
+          create-pull-request: 'true'
+      - name: Assert initial
+        if: inputs.mode == 'full'
+        shell: bash
+        env:
+          OUTCOME: ${{ steps.initial.outcome }}
+          CHANGED: ${{ steps.initial.outputs.changed }}
+          BLOCKED: ${{ steps.initial.outputs.blocked }}
+          PACKAGE_PATH: ${{ steps.initial.outputs.package-path }}
+          DIFF_PATH: ${{ steps.initial.outputs.diff-path }}
+          PR_NUMBER: ${{ steps.initial.outputs.pull-request-number }}
+        run: '"$RUNNER_TEMP/action-acceptance" initial'
+  denied:
+    needs: review
+    if: inputs.mode == 'full' && vars.DIFFLEAF_ACCEPTANCE_REPOSITORY == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Record accepted state
+        run: |
+          set -euo pipefail
+          go build -o "$RUNNER_TEMP/action-acceptance" ./tools/action-acceptance
+          "$RUNNER_TEMP/action-acceptance" begin
+      - uses: ./
+        id: denied
+        continue-on-error: true
+        with:
+          spec: acceptance/updated.json
+          baseline: acceptance/baseline.json
+          output-config: acceptance/outputs.json
+          create-pull-request: 'true'
+      - name: Assert read-only token cannot publish an update
+        env:
+          OUTCOME: ${{ steps.denied.outcome }}
+          CHANGED: ${{ steps.denied.outputs.changed }}
+          BLOCKED: ${{ steps.denied.outputs.blocked }}
+          PACKAGE_PATH: ${{ steps.denied.outputs.package-path }}
+          DIFF_PATH: ${{ steps.denied.outputs.diff-path }}
+          PR_NUMBER: ${{ steps.denied.outputs.pull-request-number }}
+        run: '"$RUNNER_TEMP/action-acceptance" denied'

@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "transit-stops",
+  "sources": [{"id": "city", "file": "stops-updated.csv", "format": "csv", "min_records": 2, "types": {"accessible": "boolean"}, "license": "Synthetic demonstration data, AGPL-3.0-only"}],
+  "primary_key": ["stop_id"],
+  "schema": {
+    "type": "object", "required": ["stop_id", "name", "accessible"], "additionalProperties": false,
+    "properties": {"stop_id": {"type": "string"}, "name": {"type": "string"}, "accessible": {"type": "boolean"}}
+  }
+}

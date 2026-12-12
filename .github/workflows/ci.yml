@@ -1,0 +1,68 @@
+name: Diffleaf CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Test CLI, capture, replay and native archive
+        run: go test ./cmd/... ./internal/... ./tools/core-...
+      - name: Check all packages
+        run: go vet ./...
+      - name: Build and run the offline demo
+        shell: bash
+        run: |
+          set -euo pipefail
+          CGO_ENABLED=0 go build -mod=readonly -trimpath -o diffleaf-ci ./cmd/diffleaf
+          ./diffleaf-ci dataset demo --out smoke-demo
+          ./diffleaf-ci dataset verify smoke-demo/after
+      - name: Run race checks and Bash integration tests
+        if: runner.os == 'Linux'
+        run: go test -race ./internal/... ./tools/action-acceptance
+
+  action-smoke:
+    # Only exercise the checked-in composite Action on the trusted default branch.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        id: review
+        with:
+          spec: examples/datasets/transit/spec.json
+          baseline: datasets/transit-baseline.json
+          output-config: examples/datasets/transit/outputs.json
+          create-pull-request: 'false'
+      - name: Check read-only review
+        shell: bash
+        env:
+          BLOCKED: ${{ steps.review.outputs.blocked }}
+          CHANGED: ${{ steps.review.outputs.changed }}
+          REPORT: ${{ steps.review.outputs.artifact-url }}
+          PR: ${{ steps.review.outputs.pull-request-number }}
+        run: |
+          set -euo pipefail
+          [[ "$BLOCKED" == false && "$CHANGED" == true && -n "$REPORT" && -z "$PR" ]]
+          [[ ! -e datasets/transit-baseline.json && ! -e catalog/stops.csv ]]
+          git diff --exit-code HEAD

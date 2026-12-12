@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "outputs": [{
+    "path": "catalog/stops.csv",
+    "source": "city",
+    "format": "csv",
+    "fields": [
+      {"name": "stop_id", "field": "stop_id"},
+      {"name": "name", "field": "name"},
+      {"name": "accessible", "field": "accessible"}
+    ]
+  }]
+}

@@ -1,0 +1,18 @@
+{
+  "models": {
+    "atlas": {
+      "name": "Atlas (synthetic)",
+      "limit": {
+        "context": 32000
+      },
+      "tool_call": false
+    },
+    "retired": {
+      "name": "Retired (synthetic)",
+      "limit": {
+        "context": 8000
+      },
+      "tool_call": false
+    }
+  }
+}

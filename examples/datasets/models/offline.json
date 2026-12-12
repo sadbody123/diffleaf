@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "name": "model-capabilities",
+  "sources": [
+    {
+      "id": "catalog",
+      "file": "before.json",
+      "format": "json",
+      "records": "/models",
+      "fields": {
+        "id": "$key",
+        "name": "/name",
+        "context": "/limit/context",
+        "tools": "/tool_call"
+      },
+      "min_records": 1,
+      "license": "Synthetic demonstration data, AGPL-3.0-only"
+    }
+  ],
+  "primary_key": [
+    "id"
+  ],
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "required": [
+      "id",
+      "name",
+      "context",
+      "tools"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "name": {
+        "type": "string"
+      },
+      "context": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "tools": {
+        "type": "boolean"
+      }
+    }
+  }
+}
